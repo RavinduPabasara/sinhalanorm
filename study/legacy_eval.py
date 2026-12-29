@@ -139,13 +139,17 @@ def legacy_tokens(path: Path, font: str) -> List[str]:
     return tokens
 
 
-def load_vocab(dump: Path) -> Set[str]:
+def word_counts(dump: Path) -> Counter[str]:
     counts: Counter[str] = collections.Counter()
     with bz2.open(dump, "rt", encoding="utf-8") as f:
         for line in f:
             counts.update(WORD.findall(line))
+    return counts
+
+
+def load_vocab(dump: Path) -> Set[str]:
     # ZWJ use varies between writers; compare without it.
-    return {w.replace(ZWJ, "") for w, n in counts.items() if n >= 2}
+    return {w.replace(ZWJ, "") for w, n in word_counts(dump).items() if n >= 2}
 
 
 def main() -> None:

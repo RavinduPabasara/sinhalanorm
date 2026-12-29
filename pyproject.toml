@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sinhalanorm"
-version = "0.1.0"
-description = "Normalize Sinhala text: fix ZWJ, vowel-order and lookalike-character errors, and convert legacy FM-font Sinhala to Unicode"
+version = "0.2.0"
+description = "Normalize Sinhala text: fix ZWJ, vowel-order and lookalike-character errors, and convert legacy FM-font Sinhala, including whole PDFs, to Unicode"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -15,7 +15,7 @@ authors = [
 maintainers = [
     {name = "Ravindu Pabasara Karunarathna", email = "karurpabe@gmail.com"}
 ]
-keywords = ["sinhala", "unicode", "normalization", "nlp", "text cleaning", "fm abhaya", "legacy font", "sri lanka"]
+keywords = ["sinhala", "unicode", "normalization", "nlp", "text cleaning", "fm abhaya", "legacy font", "pdf", "sri lanka"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -43,7 +43,9 @@ Repository = "https://github.com/RavinduPabasara/sinhalanorm"
 sinhalanorm = "sinhalanorm.cli:main"
 
 [project.optional-dependencies]
+pdf = ["pymupdf>=1.24.3"]
 dev = [
+    "pymupdf>=1.24.3",
     "pytest>=6.0",
     "pytest-cov>=2.0",
     "black>=21.0",
@@ -56,7 +58,7 @@ where = ["."]
 include = ["sinhalanorm*"]
 
 [tool.setuptools.package-data]
-sinhalanorm = ["py.typed"]
+sinhalanorm = ["py.typed", "common_words.txt"]
 
 [tool.black]
 line-length = 88
@@ -67,3 +69,7 @@ python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = "pymupdf"
+ignore_missing_imports = true

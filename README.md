@@ -1,6 +1,6 @@
 # sinhalanorm
 
-**Normalize Sinhala text, and convert legacy-font Sinhala (FM-Abhaya, Damindu) to Unicode.**
+**Normalize Sinhala text, and convert legacy-font Sinhala (FM-Abhaya, Damindu and more) to Unicode, including whole PDFs.**
 
 [![PyPI version](https://img.shields.io/pypi/v/sinhalanorm.svg)](https://pypi.org/project/sinhalanorm/)
 [![Python versions](https://img.shields.io/pypi/pyversions/sinhalanorm.svg)](https://pypi.org/project/sinhalanorm/)
@@ -17,12 +17,15 @@ ways.
 Older documents are worse: they were typed in legacy fonts like **FM-Abhaya** or **Damindu**,
 so copying them gives you `Y%S ,xld` instead of `ශ්‍රී ලංකා`.
 
-`sinhalanorm` fixes both, with zero dependencies.
+`sinhalanorm` fixes both, with zero dependencies. With one optional dependency it
+also reads **whole PDFs**: gazettes, Acts and textbooks that other tools extract as
+gibberish.
 
 ## Installation
 
 ```bash
 pip install sinhalanorm
+pip install 'sinhalanorm[pdf]'   # to read PDFs (adds PyMuPDF)
 ```
 
 ## Quick start
@@ -45,6 +48,21 @@ sinhalanorm.legacy_to_unicode("mÑmd,k", font="damindu")  # 'පරිපාල�
 sinhalanorm.is_normalized("කොළඹ")      # True
 ```
 
+### Read a PDF
+
+```python
+result = sinhalanorm.extract_pdf("gazette.pdf")
+result.text          # Unicode text of the whole document
+result.confidence    # 0.998: share of characters read reliably
+
+for page in result.pages:
+    page.number, page.text, page.confidence   # None = no text: scanned, needs OCR
+for font in result.fonts:
+    font.name, font.encoding                  # 'FMAbhayax', 'fm-abhaya'
+```
+
+Only text set in a legacy font is converted. See [PDFs](#pdfs).
+
 ### Find problems without changing anything
 
 ```python
@@ -66,9 +84,11 @@ sinhalanorm normalize corpus.txt > clean.txt
 sinhalanorm legacy old_document.txt > unicode.txt
 sinhalanorm legacy --font damindu circular.txt > unicode.txt
 sinhalanorm check article.txt      # exits 1 if any problems are found
+sinhalanorm pdf gazette.pdf -o gazette.txt
+sinhalanorm pdf gazette.pdf --report    # how each font and page was read
 ```
 
-All three commands read from stdin when no file is given.
+Except for `pdf`, the commands read from stdin when no file is given.
 
 ## What `normalize()` fixes
 
@@ -94,14 +114,15 @@ including ZWJs in emoji sequences.
 
 ## Legacy fonts
 
-`legacy_to_unicode()` supports two legacy encodings:
+`legacy_to_unicode()` supports three legacy encodings:
 
 | `font=` | Fonts | Typical sources |
 |---|---|---|
 | `"fm-abhaya"` (default) | FMAbhaya, FMAbhaya x, FMAbabld (bold) | Gazettes, NIE and school textbooks, 2000s-2010s |
 | `"damindu"` (experimental) | Damindu (Wijayananda Jayaweera) | Government circulars, 1990s to early 2000s |
+| `"govprint"` | Real name unknown; embedded as `MSTT31c...` | Acts of Parliament, 1999-2008 |
 
-Both fonts use the Wijesekara typewriter layout for ASCII, so `l` is ක in
+FM-Abhaya and Damindu use the Wijesekara typewriter layout for ASCII, so `l` is ක in
 either. Their precomposed glyphs are different, though. The same bytes
 `mÑmd,k` read පරිපාලන in Damindu but පචිපාලන in FM-Abhaya, so **pick the
 font the document was set in**. In a PDF, the font name is on each text span
@@ -122,6 +143,7 @@ Wikipedia; see the [evaluation](study/README.md)):
 |---|---:|---:|---:|
 | FM-Abhaya | 150,580 (6 PDFs) | **98.2%** | 0.02% |
 | Damindu | 1,774 (5 circulars) | **95.5%** | 0% |
+| govprint | 178,675 (39 Acts) | **97.5%** | 0.01% |
 
 A manual review found nearly all of the remaining words to be correct words
 that Wikipedia lacks, or typos in the source. For comparison, an existing
@@ -130,11 +152,59 @@ figure comes from far less text, all of which was also used to build the
 table, so Damindu support is **experimental**. If you have Damindu documents,
 please share them in an issue.
 
-Pass it only the text that was set in the legacy font. Every Latin letter is
-treated as a Sinhala glyph, so English words get converted too. If a word
+Pass it only the text that was set in the legacy font. In FM-Abhaya and Damindu
+every Latin letter is a Sinhala glyph, so English words get converted too. If a word
 converts wrongly, please
 [open an issue](https://github.com/RavinduPabasara/sinhalanorm/issues) with
 the input, the font and the expected output.
+
+## PDFs
+
+Much of Sri Lanka's public record is in legacy-font PDFs. In a random sample of
+185 Sinhala Acts, Bills, gazettes and textbooks from the
+[Sri Lanka Document Datasets](https://github.com/nuuuwan/lk_datasets), 113 came
+out of ordinary PDF extraction with almost no Sinhala in them:
+
+| 185 documents | Ordinary extraction | `extract_pdf()` |
+|---|---:|---:|
+| Readable Sinhala | 53 | **161** |
+| Partly readable | 1 | 5 |
+| Gibberish | 113 | **1** |
+| No text (scanned) | 18 | 18 |
+
+Of the words in the 112 recovered documents, 96.3% are in Sinhala Wikipedia's
+vocabulary. The one that remains is a textbook for Tamil, in a Tamil legacy font.
+See the
+[evaluation](study/README.md#part-3-whole-pdfs).
+
+`extract_pdf()` identifies the encoding of each font, then converts only the
+legacy text:
+
+- **By name**, for fonts such as `FMAbhayax` and `Damindu*A`.
+- **By content**, for generated names such as `MSTT31c33d`. A font counts as
+  legacy Sinhala only if converting its text yields common Sinhala words.
+- **Not at all**, if neither works. Tamil legacy fonts (Bamini, SHREE-TAM) and
+  unsupported Sinhala ones are left as they are, listed as `"unknown"`, and
+  lower the page's confidence.
+
+If you know what a font is, say so:
+
+```python
+sinhalanorm.extract_pdf("circular.pdf", fonts={"MSTT31c40b": "damindu"})
+```
+
+```bash
+sinhalanorm pdf circular.pdf --pages 1-3,7 --font MSTT31c40b=damindu
+```
+
+**Limits.** Scanned pages need OCR first. Unicode fonts are passed through
+unchanged, including the scrambled vowel order some PDFs have. The numerals
+`¸ ¹ º` in FM fonts stay unconverted: they are drawn as i v x in some versions
+of the font and I V X in others.
+
+PyMuPDF is licensed under the AGPL (or commercially), unlike `sinhalanorm`
+itself, which is MIT. To use another PDF library, pass its text spans to
+`sinhalanorm.pdf.convert_pages()`.
 
 ## API reference
 
@@ -143,7 +213,9 @@ the input, the font and the expected output.
 | `normalize(text, *, skip=()) -> str` | Return normalized NFC text |
 | `is_normalized(text) -> bool` | `normalize(text) == text` |
 | `check(text) -> list[Issue]` | Report problems with positions; does not modify |
-| `legacy_to_unicode(text, font="fm-abhaya") -> str` | Convert legacy-font text (`"fm-abhaya"` or `"damindu"`) |
+| `legacy_to_unicode(text, font="fm-abhaya") -> str` | Convert legacy-font text (`"fm-abhaya"`, `"damindu"` or `"govprint"`) |
+| `extract_pdf(path, *, pages=None, fonts=None) -> PdfText` | Read a PDF; needs `sinhalanorm[pdf]` |
+| `PdfText` | `text`, `confidence`, `pages` (list of `PdfPage`), `fonts` (list of `PdfFont`) |
 | `Issue` | Frozen dataclass: `code`, `start`, `end`, `text`, `message`, `fixable` |
 | `ALL_RULES`, `RULE_CODES` | The rule table and the valid `skip` codes |
 | `FONTS` | Supported legacy font encodings |
