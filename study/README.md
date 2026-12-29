@@ -2,7 +2,8 @@
 
 *An evaluation of `sinhalanorm.legacy_to_unicode()` on real documents, October 2026.*
 
-Part 1 covers FM-Abhaya and Part 2 covers Damindu.
+Part 1 covers FM-Abhaya and Part 2 covers Damindu. Added in December 2026: Part 3
+covers whole PDFs with `extract_pdf()`, and Part 4 the font of the 1999-2008 Acts.
 
 # Part 1: FM-Abhaya
 
@@ -156,6 +157,120 @@ All 41 unknown word types were reviewed by hand:
 **Caveat:** the same documents were used to build the table and to measure
 it, so 95.5% is not an independent test. More Damindu text would make it one.
 
+# Part 3: whole PDFs
+
+## Data
+
+The [Sri Lanka Document Datasets](https://github.com/nuuuwan/lk_datasets)
+([Senaratna 2025](https://arxiv.org/abs/2510.04124), CC BY 4.0) publish
+government documents as PDFs, together with the text PyMuPDF extracts from
+them. The evaluation takes a seeded random sample of the Sinhala documents: 40 each
+from Acts, Bills, and Extraordinary Gazettes of the 2010s and 2020s, and 30
+textbooks. Five of the 190 PDFs were over 8 MB and were skipped.
+
+A document is *readable* if more than 50% of its characters are Sinhala,
+*partly readable* from 5% to 50%, *gibberish* below that, and has *no text* with
+under 200 characters.
+
+## Results
+
+| Collection | Documents | Gibberish before | Gibberish after |
+|---|---:|---:|---:|
+| Acts | 40 | 22 | 0 |
+| Bills | 40 | 37 | 0 |
+| Extraordinary Gazettes, 2010s | 40 | 22 | 0 |
+| Extraordinary Gazettes, 2020s | 40 | 7 | 0 |
+| Textbooks | 25 | 25 | 1 |
+| **Total** | **185** | **113** | **1** |
+
+Of the 112 recovered documents, 108 became readable and 4, all textbooks, partly
+readable. They contain 707,485 Sinhala words, 96.28% of them in the Wikipedia
+vocabulary. The most frequent unknown words are place names in a land gazette
+and textbook terms, not conversion errors. Another 18 documents, all Acts, have
+no text and are probably scans.
+
+The one not recovered is a textbook for Tamil as a second language, set mostly in a
+Tamil legacy font. It is reported with a confidence of 12%. Before the govprint
+table of Part 4 was added, 11 of the Acts were not recovered either.
+
+These shares describe the sample, not all Sri Lankan documents.
+
+## Identifying fonts by content
+
+The text is converted with each table, and the share of words among the 3,000
+most common in Wikipedia is counted. It was checked on an
+earlier random sample (233 PDFs, 1,127 fonts, Tamil documents included), which
+shares only 5 documents with the one above. For fonts with at least
+100 characters:
+
+| Fonts | Share of common words |
+|---|---:|
+| 242 with an FM name | 17% or more, median 65% |
+| Tamil, other encodings, English | 4% or less |
+
+The threshold is 15% with at least 3 common words, or 7% with at least 30: a 2009
+Act has a long list of species names in FM-Abhaya that reaches only 10%. In the
+calibration sample, no font that isn't Sinhala had more than 8 with the FM-Abhaya
+or Damindu table. All 242 FM fonts are
+identified from their content alone, without the name, and no font in another
+encoding is mistaken for one.
+
+## Glyphs added
+
+These were found in the evaluation sample itself. Before Part 4,
+they raised vocabulary coverage from 96.15% to 96.20% and changed none of the document counts.
+
+Each was confirmed by rendering it from the PDFs and by its usage: `ý` = ඡි
+(`wúÉýkak` = අවිච්ඡින්න), `¬` = +, `«` = ×, `™ š` = { }, `³` = ★, `Ã` = ▲, and
+`µ ¶ ·` = i v x when they stand alone. `¸ ¹ º` are also numerals, but drawn as
+i v x in some versions of the font and I V X in others, and the font name doesn't
+say which. They are left unconverted.
+
+# Part 4: the font of the 1999-2008 Acts
+
+## One encoding
+
+The 11 Acts that Part 3 could not read at first (`¡ºøïÚ¨Æ¨à` = අතිරේකයක්) turned out
+to share one encoding. It was found in 55 Acts from 1999 to 2008, about 1.4 million
+characters. Its fonts have only generated names (`MSTT31c33d`) and no copyright
+text, so the real name is unknown. The table is called `govprint` after the
+Department of Government Printing, which printed the Acts.
+
+It is unlike FM-Abhaya and Damindu: ASCII is ordinary Latin text, and the Sinhala
+glyphs are all above it, roughly in alphabetical order from `¡` = අ to `Ï` = ෆ.
+Vowel signs are zero-width glyphs with several codes each, for consonants of
+different widths: `è`, `ø`, `ú` and `ü` are all ි.
+
+## Building the table
+
+- **Glyphs with a width** (95) were read from the PDFs, each rendered in up to
+  seven different words.
+- **Zero-width signs** (14) were identified by trying every vowel sign and
+  keeping the one that produced the most Wikipedia words, using only the 16
+  documents in the Part 3 samples. Each was then checked by rendering. The rarest,
+  `ý` = ී, occurs in only two documents.
+- `ර` followed by the ැ glyph is රු, as in FM-Abhaya. A real රැ has its own glyph.
+
+## Results
+
+Measured on 83 other Acts, 39 of which contain this font:
+
+| | |
+|---|---:|
+| Characters | 941,359 |
+| Characters without a mapping | 0 |
+| Words | 178,675 |
+| In Wikipedia vocabulary | 97.51% |
+| Malformed output tokens | 13 of 189,724 |
+
+The 90 most frequent unknown words were reviewed: they are legal and financial
+terms (අනුප්‍රමාණය, උපවගන්තියට) or names (කැල්වරි), not conversion errors. These Acts
+were not used to identify the zero-width signs or to tune anything, but some of
+the pictures used to read the other glyphs came from them.
+
+The Tamil versions of the Acts use a similar but different encoding, which is not
+supported. None of them is mistaken for govprint.
+
 # Other findings
 
 - **Unicode extracted from PDFs is often in visual order.** Text extracted
@@ -169,4 +284,13 @@ it, so 95.5% is not an independent test. More Damindu text would make it one.
 pip install pymupdf
 curl -LO https://dumps.wikimedia.org/siwiki/latest/siwiki-latest-pages-articles.xml.bz2
 python study/legacy_eval.py --wiki-dump siwiki-latest-pages-articles.xml.bz2
+python study/dataset_eval.py --wiki-dump siwiki-latest-pages-articles.xml.bz2
+python study/govprint_eval.py --wiki-dump siwiki-latest-pages-articles.xml.bz2
 ```
+
+### PyMuPDF versions
+
+The figures in Parts 3 and 4 were measured with PyMuPDF 1.26.7. PyMuPDF 2 reports
+codes that have no Unicode value as code page 437 characters, which `extract_pdf()`
+undoes. With version 2.3 it identified every font in the 268 PDFs the same way.
+`govprint_eval.py` reads the raw codes itself, so run it with PyMuPDF 1.

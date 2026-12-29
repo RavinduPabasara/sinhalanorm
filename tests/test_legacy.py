@@ -1,6 +1,7 @@
 import pytest
 
 from sinhalanorm import FONTS, is_normalized, legacy_to_unicode
+from sinhalanorm.legacy import unmapped_glyphs
 
 ZWJ = "\u200d"
 YANSAYA = "්" + ZWJ + "ය"
@@ -147,4 +148,51 @@ def test_unknown_font() -> None:
 
 
 def test_fonts_registry() -> None:
-    assert set(FONTS) == {"fm-abhaya", "damindu"}
+    assert set(FONTS) == {"fm-abhaya", "damindu", "govprint"}
+
+
+@pytest.mark.parametrize(
+    "legacy,unicode",
+    [
+        ("wúÉýkak", "අවිච්ඡින්න"),
+        ("0¬000", "0+000"),
+        ("250«175", "250×175"),
+        ('™2" 4š', "{2, 4}"),
+        # µ ¶ · are roman numerals on their own, but µ is a letter in a word.
+        ("^µ¶& úµd,h", "(iv) විද" + YANSAYA + "ාලය"),
+        ("^µ·&", "(ix)"),
+        ("ffjµ", "වෛද" + YANSAYA),
+        # Capital or small depending on the font version, so not guessed.
+        ("¸¹ jk", "¸¹ වන"),
+    ],
+)
+def test_symbols_and_numerals(legacy: str, unicode: str) -> None:
+    assert legacy_to_unicode(legacy) == unicode
+
+
+def test_hyphen_inside_a_letter_is_dropped() -> None:
+    assert legacy_to_unicode(";-=kajeks") == "තුන්වැනි"
+    assert legacy_to_unicode("lrk -fldgi 1-2") == "කරන -කොටස 1-2"
+
+
+# From Acts of 1999-2007.
+@pytest.mark.parametrize(
+    "legacy,unicode",
+    [
+        (
+            "1979 ¡â¨ 17 ¼Ç¾ °åºø¨ ¾øÉåÌ ÌâÉÚ½¾ ¡\x93¨åÖÆ À¾º",
+            "1979 අංක 17 දරන ජාතික නිවාස සංවර්ධන අධිකාරිය පනත",
+        ),
+        ("Êòé Èâ¨å", "ශ" + RAKARANSAYA + "ී ලංකා"),
+        ("ÀåÚÈèï\x8a¾àºëï\x8c", "පාර්ලිමේන්තුවේ"),  # C1 controls
+        ("ÀåÚÈèïŠ¾àºëïŒ", "පාර්ලිමේන්තුවේ"),  # the same codes as cp1252
+        ("¡½ñ¨àË", "අධ" + YANSAYA + "ක්ෂ"),
+        ("Äê÷¸Æ", "මුද" + RAKARANSAYA + "ණය"),
+        ("ÇæÀø. Û", "රුපි. රැ"),  # ර + the ැ glyph is රු
+        ("Ì´\u00ad", "සටඟ"),  # the soft hyphen is a letter here
+        ("(Act a%)", "(Act a%)"),  # ASCII is Latin text
+    ],
+)
+def test_govprint(legacy: str, unicode: str) -> None:
+    assert unmapped_glyphs(legacy, font="govprint") == []
+    assert legacy_to_unicode(legacy, font="govprint") == unicode
